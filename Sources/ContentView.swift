@@ -1,39 +1,33 @@
 import SwiftUI
 
-/// Головний контейнер додатку: об'єднує екран входу в PSN та екран озвучки.
+/// Головний контейнер додатку з трьома вкладками: PSN, Прев'ю RoI (3-тя вкладка) та Дубляж.
 public struct ContentView: View {
     
     @State private var selectedTab = 0
     @State private var apiKey: String = ""
+    @State private var keyStatusMessage: String = "Ключ не перевірено"
+    @State private var isKeyValid: Bool = false
     @State private var isRunning: Bool = false
     @State private var statusMessage: String = "Готово до запуску"
     @State private var subtitleRegion = RoICropper.SubtitleRegion(x: 0.1, y: 0.75, width: 0.8, height: 0.15)
     
     private let pipeline = DubbingPipeline()
+    private let translationManager = TranslationManager()
     
     public init() {}
     
     public var body: some View {
         TabView(selection: $selectedTab) {
-            // Вкладка 1: Підключення PSN
+            // Вкладка 1: Обліковий запис PSN
             PSNLoginView()
                 .tabItem {
                     Label("PlayStation", systemImage: "gamecontroller.fill")
                 }
                 .tag(0)
             
-            // Вкладка 2: Налаштування та Озвучка (Дубляж)
+            // Вкладка 2: Панель Озвучки (Дубляж)
             ZStack {
                 Color.black.ignoresSafeArea()
-                
-                VStack {
-                    Spacer()
-                    ZStack {
-                        Color.gray.opacity(0.2).ignoresSafeArea()
-                        InteractiveRoIView(region: $subtitleRegion)
-                    }
-                    .frame(height: 280)
-                }
                 
                 VStack(spacing: 16) {
                     Text("Панель Озвучки")
@@ -41,13 +35,35 @@ public struct ContentView: View {
                         .fontWeight(.bold)
                         .foregroundColor(.white)
                     
-                    SecureField("Gemini API Key (BYOK)", text: $apiKey)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .padding(.horizontal)
-                        .onChange(of: apiKey) { newKey in
-                            let manager = TranslationManager()
-                            manager.setApiKey(newKey)
+                    // Поле ключа та кнопка перевірки
+                    VStack(alignment: .leading, spacing: 6) {
+                        SecureField("Gemini API Key (BYOK)", text: $apiKey)
+                            .textFieldStyle(RoundedBorderTextFieldStyle())
+                            .onChange(of: apiKey) { newKey in
+                                translationManager.setApiKey(newKey)
+                            }
+                        
+                        HStack {
+                            Button("Перевірити ключ") {
+                                keyStatusMessage = "Перевірка..."
+                                translationManager.validateApiKey { isValid, message in
+                                    DispatchQueue.main.async {
+                                        isKeyValid = isValid
+                                        keyStatusMessage = message
+                                    }
+                                }
+                            }
+                            .font(.caption)
+                            .buttonStyle(.borderedProminent)
+                            
+                            Spacer()
+                            
+                            Text(keyStatusMessage)
+                                .foregroundColor(isKeyValid ? .green : .orange)
+                                .font(.caption)
                         }
+                    }
+                    .padding(.horizontal)
                     
                     Text(statusMessage)
                         .foregroundColor(.yellow)
@@ -61,6 +77,10 @@ public struct ContentView: View {
                             isRunning = false
                             statusMessage = "Зупинено"
                         } else {
+                            guard isKeyValid else {
+                                statusMessage = "Помилка: перевірте ключ Gemini!"
+                                return
+                            }
                             pipeline.start()
                             isRunning = true
                             statusMessage = "Працює... Слухаємо субтитри"
@@ -71,7 +91,7 @@ public struct ContentView: View {
                             .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(isRunning ? Color.red : Color.blue)
+                            .background(isRunning ? Color.red : (isKeyValid ? Color.blue : Color.gray))
                             .cornerRadius(12)
                     }
                     .padding(.horizontal)
@@ -83,6 +103,54 @@ public struct ContentView: View {
                 Label("Дубляж", systemImage: "mic.fill")
             }
             .tag(1)
+            
+            // Вкладка 3: Прев'ю та налаштування RoI (Зона зчитування екрана)
+            ZStack {
+                Color.black.ignoresSafeArea()
+                
+                VStack(spacing: 16) {
+                    Text("Налаштування RoI (Зона зчитування)")
+                        .font(.title3)
+                        .fontWeight(.bold)
+                        .foregroundColor(.white)
+                    
+                    Text("Перетягніть зелену рамку на область появи субтитрів у грі:")
+                        .foregroundColor(.gray)
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                    
+                    ZStack {
+                        Color.gray.opacity(0.15)
+                            .border(Color.blue, width: 1)
+                        
+                        // Симуляція екрану гри з інтерактивною рамкою
+                        VStack {
+                            Spacer()
+                            Text("Тут з'являтимуться ігрові субтитри")
+                                .foregroundColor(.white.opacity(0.6))
+                                .font(.caption)
+                            Spacer().frame(height: 40)
+                        }
+                        
+                        InteractiveRoIView(region: $subtitleRegion)
+                    }
+                    .frame(height: 400)
+                    .cornerRadius(16)
+                    .padding(.horizontal)
+                    
+                    Text("Координати RoI: X: \(Int(subtitleRegion.x * 100))%, Y: \(Int(subtitleRegion.y * 100))%")
+                        .foregroundColor(.green)
+                        .font(.caption)
+                    
+                    Spacer()
+                }
+                .padding(.top)
+            }
+            .tabItem {
+                Label("Кадрування", systemImage: "viewfinder")
+            }
+            .tag(2)
         }
         .accentColor(.blue)
     }
