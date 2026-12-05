@@ -1,4 +1,4 @@
-name: Build iOS App .ipa
+name: Build Unsigned iOS .ipa
 
 on:
   push:
@@ -22,11 +22,24 @@ jobs:
     - name: Generate Xcode Project
       run: xcodegen generate
       
-    - name: Build for iOS Simulator / Device
-      run: xcodebuild -project PS5DubApp.xcodeproj -scheme PS5DubApp -sdk iphonesimulator -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
-      
-    - name: Archive build output
+    - name: Build unsigned for physical iPhone (arm64)
+      run: |
+        set -o pipefail
+        xcodebuild -project PS5DubApp.xcodeproj -scheme PS5DubApp \
+          -sdk iphoneos -destination 'generic/platform=iOS' \
+          -configuration Release -derivedDataPath build \
+          CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="" \
+          build
+          
+    - name: Package unsigned .ipa
+      run: |
+        APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
+        test -n "$APP" || { echo "No .app produced"; exit 1; }
+        mkdir -p Payload && cp -R "$APP" Payload/
+        zip -qry PS5DubApp-unsigned.ipa Payload
+        
+    - name: Upload unsigned .ipa artifact
       uses: actions/upload-artifact@v4
       with:
-        name: PS5DubApp-Build
-        path: build/Release-iphonesimulator/
+        name: PS5DubApp-unsigned-ipa
+        path: PS5DubApp-unsigned-ipa
