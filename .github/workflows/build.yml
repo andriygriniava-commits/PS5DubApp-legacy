@@ -1,9 +1,7 @@
-name: Build & Test iOS App
+name: Build iOS App Artifact
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
     branches: [ "main" ]
 
 jobs:
@@ -20,4 +18,10 @@ jobs:
         xcode-version: '15.0'
         
     - name: Build Swift Package
-      run: swift build
+      run: swift build -c release
+      
+    - name: Archive build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: PS5DubApp-Build
+        path: .build/release/
