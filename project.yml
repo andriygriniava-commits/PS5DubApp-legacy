@@ -1,0 +1,13 @@
+name: PS5DubApp
+options:
+  bundleIdPrefix: com.andriy.ps5dub
+targets:
+  PS5DubApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Sources]
+    settings:
+      INFOPLIST_FILE: Sources/Info.plist
+      PRODUCT_BUNDLE_IDENTIFIER: com.andriy.ps5dub
+      CODE_SIGN_STYLE: Automatic

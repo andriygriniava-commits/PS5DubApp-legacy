@@ -5,7 +5,7 @@ import Foundation
 public class TranslationManager {
     
     private var apiKey: String?
-    private let endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
+    private let endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
     
     public init() {
         // Завантаження ключа з Keychain (спрощено для прикладу)
