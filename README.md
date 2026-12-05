@@ -7,3 +7,4 @@
 4. **AI Translation (BYOK):** Переклад через Gemini API за допомогою власного ключа користувача.
 5. **Real-Time TTS & Audio Routing:** Синтез української мови та виведення в навушники (AirPods).
 
+<!-- build trigger -->
