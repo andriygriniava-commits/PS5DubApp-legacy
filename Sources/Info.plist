@@ -2,18 +2,28 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key>
-    <string>com.andriy.ps5dub</string>
-    <key>CFBundleName</key>
-    <string>PS5DubApp</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
-    <key>UIBackgroundModes</key>
+    <key>CFBundleDevelopmentRegion</key>      <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <key>CFBundleExecutable</key>             <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key>             <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key>  <string>6.0</string>
+    <key>CFBundleName</key>                   <string>$(PRODUCT_NAME)</string>
+    <key>CFBundleDisplayName</key>            <string>PS5 Dub</string>
+    <key>CFBundlePackageType</key>            <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+    <key>CFBundleShortVersionString</key>     <string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key>                <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>LSRequiresIPhoneOS</key>             <true/>
+    <key>UILaunchScreen</key>                 <dict/>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+        <key>UIApplicationSupportsMultipleScenes</key> <false/>
+    </dict>
+    <key>UIRequiredDeviceCapabilities</key>   <array><string>arm64</string></array>
+    <key>UISupportedInterfaceOrientations</key>
     <array>
-        <string>audio</string>
-        <string>processing</string>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <key>UIBackgroundModes</key>              <array><string>audio</string></array>
 </dict>
 </plist>
