@@ -1,4 +1,4 @@
-name: Build Unsigned iOS .ipa
+name: Build iOS App (Simulator)
 
 on:
   push:
@@ -22,27 +22,27 @@ jobs:
     - name: Generate Xcode Project
       run: xcodegen generate
       
-    - name: Build unsigned for physical iPhone (arm64)
+    - name: Build for iOS Simulator
       run: |
         set -o pipefail
         xcodebuild -project PS5DubApp.xcodeproj -scheme PS5DubApp \
-          -sdk iphoneos -destination 'generic/platform=iOS' \
+          -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 15' \
           -configuration Release -derivedDataPath build \
-          CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=YES CODE_SIGNING_ALLOWED=YES \
+          CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
           build
           
     - name: Verify app bundle
       run: |
-        APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n1)
+        APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -n1)
         EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
         echo "CFBundleExecutable=$EXE"
         test -f "$APP/$EXE" || { echo "::error::Executable $EXE missing"; exit 1; }
         file "$APP/$EXE"
 
-    - name: Package unsigned .ipa
+    - name: Package Simulator App Bundle
       run: |
         set -euo pipefail
-        PRODUCTS_DIR="$GITHUB_WORKSPACE/build/Build/Products/Release-iphoneos"
+        PRODUCTS_DIR="$GITHUB_WORKSPACE/build/Build/Products/Release-iphonesimulator"
         APP_PATH=$(find "$PRODUCTS_DIR" -maxdepth 1 -type d -name '*.app' | head -n1)
         if [ -z "$APP_PATH" ]; then
           echo "::error::No .app found in $PRODUCTS_DIR"
@@ -51,17 +51,17 @@ jobs:
         fi
         echo "Found app: $APP_PATH"
 
-        STAGING="$RUNNER_TEMP/ipa"
-        rm -rf "$STAGING" && mkdir -p "$STAGING/Payload"
-        ditto "$APP_PATH" "$STAGING/Payload/$(basename "$APP_PATH")"
+        STAGING="$RUNNER_TEMP/app_bundle"
+        rm -rf "$STAGING" && mkdir -p "$STAGING"
+        ditto "$APP_PATH" "$STAGING/$(basename "$APP_PATH")"
 
         cd "$STAGING"
-        zip -qry "$GITHUB_WORKSPACE/PS5DubApp.ipa" Payload
-        ls -lh "$GITHUB_WORKSPACE/PS5DubApp.ipa"
+        zip -qry "$GITHUB_WORKSPACE/PS5DubApp-Simulator.zip" *.app
+        ls -lh "$GITHUB_WORKSPACE/PS5DubApp-Simulator.zip"
 
-    - name: Upload unsigned .ipa artifact
+    - name: Upload Simulator App Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: PS5DubApp-unsigned-ipa
-        path: PS5DubApp.ipa
+        name: PS5DubApp-Simulator-zip
+        path: PS5DubApp-Simulator.zip
         if-no-files-found: error
