@@ -139,9 +139,22 @@ public struct ContentView: View {
                     .cornerRadius(16)
                     .padding(.horizontal)
                     
-                    Text("Координати RoI: X: \(Int(subtitleRegion.x * 100))%, Y: \(Int(subtitleRegion.y * 100))%")
+                    Text("RoI: X \(Int(subtitleRegion.x * 100))%, Y \(Int(subtitleRegion.y * 100))%, ширина \(Int(subtitleRegion.width * 100))%, висота \(Int(subtitleRegion.height * 100))%")
                         .foregroundColor(.green)
                         .font(.caption)
+                    
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Ширина рамки")
+                            .foregroundColor(.gray)
+                            .font(.caption)
+                        Slider(value: $subtitleRegion.width, in: 0.1...max(0.11, 1.0 - subtitleRegion.x))
+                        
+                        Text("Висота рамки")
+                            .foregroundColor(.gray)
+                            .font(.caption)
+                        Slider(value: $subtitleRegion.height, in: 0.05...max(0.06, 1.0 - subtitleRegion.y))
+                    }
+                    .padding(.horizontal)
                     
                     Spacer()
                 }
