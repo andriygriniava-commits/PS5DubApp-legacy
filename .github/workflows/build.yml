@@ -7,22 +7,14 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
       
-    - name: Set up Xcode
-      uses: maxim-lobanov/setup-xcode@v1
-      with:
-        xcode-version: '15.0'
-        
+    - name: Set up Swift
+      uses: swift-actions/setup-swift@v2
+      
     - name: Build Swift Package
       run: swift build -c release
-      
-    - name: Archive build artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: PS5DubApp-Build
-        path: .build/release/
