@@ -8,11 +8,11 @@ public class TranslationManager {
     private var modelName: String
     
     private let host = "https://generativelanguage.googleapis.com/v1beta"
-    private let preferredModels = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+    private let preferredModels = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite"]
     
     public init() {
         self.apiKey = UserDefaults.standard.string(forKey: "UserGeminiAPIKey")
-        self.modelName = UserDefaults.standard.string(forKey: "UserGeminiModel") ?? "gemini-flash-latest"
+        self.modelName = UserDefaults.standard.string(forKey: "UserGeminiModel") ?? "gemini-3.6-flash"
     }
     
     public func setApiKey(_ key: String) {
@@ -48,7 +48,8 @@ public class TranslationManager {
         return request
     }
     
-    /// Перевірка ключа у два кроки: 1) список моделей ключа, 2) тестовий запит до обраної моделі.
+    /// Перевірка ключа: 1) список моделей ключа, 2) тестовий запит по черзі до кожної кандидатки,
+    /// поки одна не відповість. Список Google показує й недоступні моделі, тому йому не віримо.
     public func validateApiKey(completion: @escaping (Bool, String) -> Void) {
         guard let key = apiKey, !key.isEmpty else {
             completion(false, "Ключ порожній")
@@ -79,7 +80,6 @@ public class TranslationManager {
                 return
             }
             
-            // Моделі, що вміють generateContent
             var available: [String] = []
             if let data = data,
                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -91,23 +91,33 @@ public class TranslationManager {
                     }
                 }
             }
-            
             guard !available.isEmpty else {
                 completion(false, "Ключ дійсний, але для нього немає доступних моделей generateContent")
                 return
             }
             
-            let chosen = self.preferredModels.first(where: { available.contains($0) })
-                ?? available.first(where: { $0.contains("flash") && !$0.contains("lite") })
-                ?? available[0]
-            self.modelName = chosen
-            UserDefaults.standard.set(chosen, forKey: "UserGeminiModel")
+            // Кандидати: спочатку наші улюблені (від найкращої), далі решта flash без lite/tts/image.
+            var candidates = self.preferredModels.filter { available.contains($0) }
+            let extra = available.filter {
+                $0.contains("flash") && !$0.contains("lite") && !$0.contains("tts")
+                    && !$0.contains("image") && !$0.contains("omni") && !candidates.contains($0)
+            }
+            candidates.append(contentsOf: extra)
+            if candidates.isEmpty { candidates = available }
             
-            self.pingModel(key: key, model: chosen, completion: completion)
+            self.tryModels(candidates, key: key, index: 0, failures: [], completion: completion)
         }.resume()
     }
     
-    private func pingModel(key: String, model: String, completion: @escaping (Bool, String) -> Void) {
+    /// Пробує моделі по черзі. 200 -> обрано; 404/429/інше -> наступна. Підсумок показує, що з якою сталося.
+    private func tryModels(_ models: [String], key: String, index: Int, failures: [String],
+                           completion: @escaping (Bool, String) -> Void) {
+        guard index < models.count else {
+            let report = failures.prefix(4).joined(separator: "; ")
+            completion(false, "Ключ дійсний, але жодна модель не відповіла: \(report)")
+            return
+        }
+        let model = models[index]
         let body: [String: Any] = ["contents": [["parts": [["text": "Ping"]]]]]
         guard let request = makeRequest(path: "models/\(model):generateContent", key: key, body: body) else {
             completion(false, "Не вдалося сформувати запит")
@@ -115,23 +125,23 @@ public class TranslationManager {
         }
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             guard let self = self else { return }
+            var failed = failures
             if let error = error {
-                completion(false, "Крок 2: помилка мережі: \(error.localizedDescription)")
-                return
+                failed.append("\(model): мережа (\(error.localizedDescription))")
+            } else if let http = response as? HTTPURLResponse {
+                if http.statusCode == 200 {
+                    self.modelName = model
+                    UserDefaults.standard.set(model, forKey: "UserGeminiModel")
+                    let note = failures.isEmpty ? "" : " (пропущено: \(failures.count))"
+                    completion(true, "Ключ працює. Модель: \(model)\(note)")
+                    return
+                }
+                let reason = http.statusCode == 429 ? "ліміт вичерпано" : (http.statusCode == 404 ? "недоступна" : "код \(http.statusCode)")
+                failed.append("\(model): \(reason)")
+            } else {
+                failed.append("\(model): невідома відповідь")
             }
-            guard let http = response as? HTTPURLResponse else {
-                completion(false, "Крок 2: невідома відповідь сервера")
-                return
-            }
-            let details = self.googleMessage(data)
-            switch http.statusCode {
-            case 200:
-                completion(true, "Ключ працює. Модель: \(model)")
-            case 429:
-                completion(true, "Ключ дійсний, але вичерпано ліміт запитів (429). Модель: \(model)")
-            default:
-                completion(false, "Крок 2: модель \(model), код \(http.statusCode): \(details)")
-            }
+            self.tryModels(models, key: key, index: index + 1, failures: failed, completion: completion)
         }.resume()
     }
     
